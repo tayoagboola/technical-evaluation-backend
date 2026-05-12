@@ -73,7 +73,7 @@ export interface FileStorage {
     listUploadedFiles(): Promise<string[]>;
 }
 
-//crude up
+
 @injectable()
 export class AppFileStorage implements FileStorage {
     constructor(@inject(StorageBackendToken) private backend: StorageBackend) {
@@ -81,11 +81,27 @@ export class AppFileStorage implements FileStorage {
     }
 
     public async uploadFile(
-        _fileStream: ReadableStream<Uint8Array> | ReadStream,
-        _fileName: string,
-        _chunkSize: number,
+        fileStream: ReadableStream<Uint8Array> | ReadStream,
+        fileName: string,
+        chunkSize: number,
         _parallel: number
     ): Promise<void> {
+
+    const buffer = await streamToBuffer(fileStream);
+    const checksum = computeChecksum(buffer);
+    const size = buffer.byteLength;
+    const chunkCount = Math.ceil(size / chunkSize);
+
+    for (let n = 0; n < chunkCount; n++) {
+        const start = n * chunkSize;
+        const end = start + chunkSize;
+        const chunk = buffer.subarray(start, end);
+        await this.backend.set(`${fileName}:chunk:${n}`, chunk);
+    }
+
+    const metadata: FileMetadata = { checksum, chunkCount, size };
+    await this.backend.set(`${fileName}:meta`, JSON.stringify(metadata));
+        
 
     }
 
