@@ -106,7 +106,32 @@ export class AppFileStorage implements FileStorage {
     }
 
     public async downloadFile(fileName: string, _parallel: number): Promise<Buffer> {
+       const metaRaw = await this.backend.get(`${fileName}:meta`);
+
+    if (!metaRaw) {
         throw new Error(`File ${fileName} not found`);
+    }
+
+    const metadata: FileMetadata = JSON.parse(metaRaw);
+    const chunks: Buffer[] = [];
+
+  for (let n = 0; n < metadata.chunkCount; n++) {
+    const chunk = await this.backend.getBuffer(`${fileName}:chunk:${n}`);
+    if (!chunk) {
+        throw new Error(`File ${fileName} is corrupted`);
+    }
+    chunks.push(chunk);
+}
+
+    const file = Buffer.concat(chunks);
+    const checksum = computeChecksum(file);
+
+    if (checksum !== metadata.checksum) {
+        throw new Error(`File ${fileName} is corrupted`);
+    }
+
+    return file;
+
     }
 
     public async listUploadedFiles(): Promise<string[]> {
