@@ -110,6 +110,7 @@ export class AppFileStorage implements FileStorage {
     }
 
     public async listUploadedFiles(): Promise<string[]> {
-        return [];
+    const keys = await this.backend.keys('*:meta');
+    return keys.map((key) => key.replace(':meta', ''));
     }
 }
