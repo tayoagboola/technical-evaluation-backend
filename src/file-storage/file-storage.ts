@@ -4,6 +4,42 @@ import { inject, injectable } from 'tsyringe';
 
 import { StorageBackend } from './storage-backend/storage-backend';
 import { StorageBackendToken } from '../ioc-tokens';
+import { computeChecksum } from './helpers';
+
+
+interface FileMetadata {
+    checksum: string;
+    chunkCount: number;
+    size: number;
+}
+
+function isWebReadableStream(
+    stream: ReadableStream<Uint8Array> | ReadStream
+): stream is ReadableStream<Uint8Array> {
+    return 'getReader' in stream;
+}
+
+async function streamToBuffer(
+    stream: ReadableStream<Uint8Array> | ReadStream
+): Promise<Buffer> {
+    if (isWebReadableStream(stream)) {
+        const reader = stream.getReader();
+        const chunks: Uint8Array[] = [];
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+        }
+        return Buffer.concat(chunks);
+    }
+
+    return new Promise((resolve, reject) => {
+        const chunks: Buffer[] = [];
+        stream.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+        stream.on('end', () => resolve(Buffer.concat(chunks)));
+        stream.on('error', reject);
+    });
+}
 
 export interface FileStorage {
     /**
@@ -37,6 +73,7 @@ export interface FileStorage {
     listUploadedFiles(): Promise<string[]>;
 }
 
+//crude up
 @injectable()
 export class AppFileStorage implements FileStorage {
     constructor(@inject(StorageBackendToken) private backend: StorageBackend) {
@@ -48,7 +85,9 @@ export class AppFileStorage implements FileStorage {
         _fileName: string,
         _chunkSize: number,
         _parallel: number
-    ): Promise<void> {}
+    ): Promise<void> {
+
+    }
 
     public async downloadFile(fileName: string, _parallel: number): Promise<Buffer> {
         throw new Error(`File ${fileName} not found`);
