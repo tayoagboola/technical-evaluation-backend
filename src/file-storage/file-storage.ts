@@ -77,7 +77,7 @@ export interface FileStorage {
 @injectable()
 export class AppFileStorage implements FileStorage {
     constructor(@inject(StorageBackendToken) private backend: StorageBackend) {
-        console.log('TODO: implement AppFileStorage', this.backend);
+
     }
 
     public async uploadFile(
